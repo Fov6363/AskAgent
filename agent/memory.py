@@ -162,7 +162,7 @@ class SmartMemory(ConversationMemory):
                 {"role": "user", "content": summary_prompt}
             ]
             
-            summary = self.llm_client.chat_completion(
+            summary = self.llm_client.simple_chat_completion(
                 messages=summary_messages,
                 max_tokens=300,
                 temperature=0.3  # 较低温度保证总结的一致性

@@ -13,6 +13,8 @@ def init_session_state():
         st.session_state.messages = []
     if "api_configured" not in st.session_state:
         st.session_state.api_configured = False
+    if "show_plan_details" not in st.session_state:
+        st.session_state.show_plan_details = False
 
 
 def setup_sidebar():
@@ -130,6 +132,120 @@ def setup_sidebar():
                 st.sidebar.info(f"🧠 SmartMemory 待激活\n压缩阈值: {threshold}")
         else:
             st.sidebar.info(f"记忆类型: {memory_info.get('memory_type', 'Unknown')}")
+        
+        # 显示工具信息
+        tools_info = st.session_state.agent.get_tools_info()
+        st.sidebar.subheader("🔧 可用工具")
+        st.sidebar.info(f"工具数量: {tools_info['tools_count']}")
+        
+        # 展开显示工具详情
+        with st.sidebar.expander("工具详情"):
+            for tool_name in tools_info['available_tools']:
+                st.write(f"• {tool_name}")
+        
+        if tools_info['tools_count'] > 0:
+            st.sidebar.success("🛠️ 工具系统已激活")
+        
+        # 显示架构信息
+        st.sidebar.subheader("🏠 Agent架构")
+        st.sidebar.info("🗺️ Planner架构 - 智能任务规划")
+        
+        # 显示计划信息
+        plan_status = st.session_state.agent.get_plan_status()
+        if plan_status.get("has_plan") != False:
+            st.sidebar.subheader("🗺️ 当前计划")
+            
+            col1, col2 = st.sidebar.columns(2)
+            with col1:
+                st.metric("任务数", plan_status.get("total_tasks", 0))
+            with col2:
+                completion_rate = plan_status.get("completion_rate", 0)
+                st.metric("完成率", f"{completion_rate:.1%}")
+            
+            completed = plan_status.get("completed_tasks", 0)
+            failed = plan_status.get("failed_tasks", 0)
+            pending = plan_status.get("pending_tasks", 0)
+            
+            if completed > 0:
+                st.sidebar.success(f"✅ 已完成: {completed}")
+            if failed > 0:
+                st.sidebar.error(f"❌ 失败: {failed}")
+            if pending > 0:
+                st.sidebar.info(f"⏳ 待执行: {pending}")
+            
+            # 计划详情切换
+            st.session_state.show_plan_details = st.sidebar.checkbox(
+                "🔍 显示计划详情", 
+                value=st.session_state.show_plan_details
+            )
+        
+        # 清空计划按钮
+        if st.sidebar.button("🗑️ 清空计划"):
+            if st.session_state.agent:
+                st.session_state.agent.clear_current_plan()
+            st.rerun()
+
+
+def display_plan_details():
+    """显示计划详情"""
+    if st.session_state.show_plan_details and st.session_state.agent:
+        current_plan = st.session_state.agent.get_current_plan()
+        if current_plan:
+            st.subheader("🗺️ 执行计划详情")
+            
+            plan_data = current_plan
+            st.write(f"**计划ID**: {plan_data['plan_id']}")
+            st.write(f"**计划描述**: {plan_data['description']}")
+            
+            # 显示任务列表
+            if plan_data['tasks']:
+                st.write("**任务列表**:")
+                
+                for i, task in enumerate(plan_data['tasks'], 1):
+                    # 状态图标
+                    status_icon = {
+                        "pending": "⏳",
+                        "in_progress": "⚙️",
+                        "completed": "✅",
+                        "failed": "❌",
+                        "skipped": "⏭️"
+                    }.get(task['status'], "🔘")
+                    
+                    status_color = {
+                        "pending": "blue",
+                        "in_progress": "orange",
+                        "completed": "green", 
+                        "failed": "red",
+                        "skipped": "gray"
+                    }.get(task['status'], "gray")
+                    
+                    with st.container():
+                        col1, col2, col3, col4 = st.columns([1, 6, 2, 2])
+                        
+                        with col1:
+                            st.write(f"{status_icon}")
+                        
+                        with col2:
+                            st.write(f"**任务{i}**: {task['description'][:50]}..." if len(task['description']) > 50 else f"**任务{i}**: {task['description']}")
+                        
+                        with col3:
+                            st.markdown(f"<span style='color:{status_color}'>{task['status'].title()}</span>", unsafe_allow_html=True)
+                        
+                        with col4:
+                            if task.get('duration'):
+                                st.write(f"{task['duration']:.2f}s")
+                            elif task.get('estimated_duration'):
+                                st.write(f"~{task['estimated_duration']:.1f}s")
+                        
+                        # 显示错误信息
+                        if task['status'] == 'failed' and task.get('error_message'):
+                            st.error(f"错误: {task['error_message']}")
+                        
+                        # 显示所需工具
+                        if task.get('tools_required'):
+                            st.caption(f"🔧 所需工具: {', '.join(task['tools_required'])}")
+            
+            st.divider()
 
 
 def main():
@@ -144,8 +260,8 @@ def main():
     setup_sidebar()
     
     # 主界面
-    st.title(config.APP_TITLE)
-    st.caption(config.APP_DESCRIPTION)
+    st.title(f"{config.APP_TITLE} (🗺️ Planner架构)")
+    st.caption(f"{config.APP_DESCRIPTION} - 现在支持智能任务规划和分解执行。")
     
     # 检查API是否配置
     if not st.session_state.api_configured:
@@ -156,6 +272,9 @@ def main():
     # 显示欢迎消息（仅在首次访问时）
     if not st.session_state.messages:
         st.info(WELCOME_MESSAGE)
+    
+    # 显示计划详情（如果启用）
+    display_plan_details()
     
     # 显示对话历史
     for message in st.session_state.messages:

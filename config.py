@@ -29,6 +29,14 @@ MEMORY_MAX_MESSAGES = 20      # 最大消息数量
 MEMORY_COMPRESS_THRESHOLD = 15 # 触发压缩的阈值
 MEMORY_COMPRESS_TO = 8        # 压缩后保留的消息数量
 
+# 日志配置
+import logging
+LOG_LEVEL = logging.INFO      # 日志级别：DEBUG, INFO, WARNING, ERROR
+LOG_TO_FILE = True           # 是否记录到文件
+LOG_TO_CONSOLE = True        # 是否输出到控制台
+LOG_FILE_MAX_SIZE = 10 * 1024 * 1024  # 日志文件最大大小 (10MB)
+LOG_FILE_BACKUP_COUNT = 5    # 日志文件备份数量
+
 # 从环境变量获取API密钥
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
